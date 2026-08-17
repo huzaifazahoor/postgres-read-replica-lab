@@ -1,0 +1,45 @@
+services:
+  leader:
+    image: postgres:18
+    container_name: pg_leader
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: appdb
+    ports:
+      - "5432:5432"
+    volumes:
+      - leader_data:/var/lib/postgresql
+      - ./leader-init.sh:/docker-entrypoint-initdb.d/leader-init.sh
+    command: >
+      postgres
+      -c wal_level=replica
+      -c max_wal_senders=10
+      -c max_replication_slots=10
+      -c listen_addresses=*
+      -c shared_preload_libraries=pg_stat_statements
+    networks:
+      - pgnet
+
+  follower:
+    image: postgres:18
+    container_name: pg_follower
+    environment:
+      PGPASSWORD: replicapass
+    ports:
+      - "5433:5432"
+    volumes:
+      - follower_data:/var/lib/postgresql
+      - ./follower-entrypoint.sh:/follower-entrypoint.sh
+    entrypoint: ["/bin/bash", "/follower-entrypoint.sh"]
+    depends_on:
+      - leader
+    networks:
+      - pgnet
+
+volumes:
+  leader_data:
+  follower_data:
+
+networks:
+  pgnet:
